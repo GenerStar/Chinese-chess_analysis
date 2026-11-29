@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>象棋分析 · Xiangqi Lab</title>
+<link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <span class="logo">象</span>
+      <div class="titles">
+        <h1>象棋分析</h1>
+        <p>Pikafish 引擎 · 网页版框架</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <button id="quit" class="mini" title="退出应用">退出</button>
+      <div id="engine-pill" class="pill loading">连接引擎中…</div>
+    </div>
+  </header>
+
+  <div id="boot-error" class="banner hidden"></div>
+
+  <main class="main">
+    <!-- 左栏：局面 FEN 在上，局面来源在下 -->
+    <aside class="side left">
+      <div class="card">
+        <div class="row between">
+          <label class="lbl">局面 FEN</label>
+          <label class="switch"><input type="checkbox" id="auto" checked /> 自动分析</label>
+        </div>
+        <textarea id="fen" spellcheck="false" rows="4"></textarea>
+        <div class="row">
+          <button id="load">载入</button>
+          <button id="copy" class="ghost">复制</button>
+        </div>
+        <div class="row">
+          <button id="reset" class="ghost">开局</button>
+          <button id="undo" class="ghost">悔棋</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row between">
+          <label class="lbl">局面来源</label>
+          <span class="hint" id="src-hint">点击棋盘走子</span>
+        </div>
+        <div class="row">
+          <button id="pick-photo" class="primary">导入照片识别</button>
+          <input type="file" id="photo" accept="image/*" hidden />
+        </div>
+        <div class="row">
+          <button id="edit-toggle" class="ghost">编辑摆子</button>
+        </div>
+        <div class="row segrow">
+          <span class="hint">轮到谁走</span>
+          <span class="seg">
+            <button id="side-red" class="side-btn red on">红方</button>
+            <button id="side-black" class="side-btn blk">黑方</button>
+          </span>
+        </div>
+        <div class="row">
+          <button id="flip-view" class="ghost mt">翻转棋盘显示</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 中栏：棋盘，下面是 AI 托管 -->
+    <section class="center">
+      <div class="board-area">
+        <div id="board" class="board">
+          <svg id="grid" class="layer grid" viewBox="0 0 548 608" xmlns="http://www.w3.org/2000/svg"></svg>
+          <div id="pieces" class="layer pieces"></div>
+          <svg id="arrows" class="layer arrows" viewBox="0 0 548 608" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrowhead" markerWidth="7" markerHeight="7" refX="4.6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 z" fill="#ffb020"></path>
+              </marker>
+            </defs>
+          </svg>
+        </div>
+        <div id="palette" class="palette hidden"></div>
+        <div class="statusbar">
+          <span id="turn" class="turn">红方走棋</span>
+          <span id="lastmove" class="lastmove"></span>
+        </div>
+      </div>
+
+      <div class="card auto-card">
+        <div class="row between">
+          <label class="lbl">AI 托管</label>
+          <span class="hint" id="auto-hint">未开启</span>
+        </div>
+        <div class="row">
+          <button id="auto-red" class="toggle">红方托管</button>
+          <button id="auto-black" class="toggle">黑方托管</button>
+          <button id="auto-pause" class="ghost" disabled>暂停</button>
+          <label class="switch">速度
+            <select id="auto-speed" class="sel">
+              <option value="2600">慢</option>
+              <option value="1600" selected>中</option>
+              <option value="800">快</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右栏：引擎分析 -->
+    <aside class="side right">
+      <div class="card">
+        <div class="row between">
+          <label class="lbl">引擎分析</label>
+          <label class="switch"><input type="checkbox" id="deep" /> 深度模式</label>
+        </div>
+        <div class="row">
+          <button id="analyze" class="primary">分析局面</button>
+        </div>
+
+        <div id="pvbar" class="pvbar hidden">
+          <button id="pv-prev" class="mini">◀</button>
+          <span id="pv-label" class="pv-label">第 1 / 1 步</span>
+          <button id="pv-next" class="mini">▶</button>
+          <button id="pv-exit" class="mini pv-exit">退出预览</button>
+        </div>
+
+        <div class="evalcard">
+          <div class="row between">
+            <span class="lbl">当前局面</span>
+            <span class="tag" id="eval-tag">均势</span>
+          </div>
+          <div class="evalnum" id="eval-num">0.00</div>
+          <div class="evalbar"><i id="eval-fill"></i><b class="mid"></b></div>
+          <div class="evallegend">
+            <span class="red">红 <b id="wdl-r">—</b></span>
+            <span>和 <b id="wdl-d">—</b></span>
+            <span class="blk">黑 <b id="wdl-b">—</b></span>
+          </div>
+        </div>
+
+        <div id="result" class="result">
+          <div class="empty">导入照片或点击棋盘摆出局面，再点「分析局面」。</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+  // 真实报错直接显示出来，别再只给一句"没加载成功"
+  function __showBootError(msg) {
+    var b = document.getElementById('boot-error');
+    if (!b) return;
+    b.className = 'banner';
+    b.textContent = '前端脚本出错：' + msg;
+  }
+  window.addEventListener('error', function (e) {
+    __showBootError((e.message || 'error') + '  @' + (e.filename || '').split('/').pop() + ':' + (e.lineno || 0));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    __showBootError(String((e.reason && e.reason.message) || e.reason || 'promise rejected'));
+  });
+
+  window.__bootTimer = setTimeout(function () {
+    if (window.__appReady) return;
+    var b = document.getElementById('boot-error');
+    if (!b) return;
+    b.className = 'banner';
+    b.innerHTML = location.protocol === 'file:'
+      ? '现在是用 file:// 直接打开本地文件，浏览器会拦截模块脚本与接口请求。请运行 <code>python web/server.py</code>，再访问 <code>http://127.0.0.1:8765/</code>。'
+      : '前端脚本没有加载成功。请确认服务由 <code>python web/server.py</code> 启动，然后 Ctrl+F5 强制刷新。';
+  }, 2500);
+</script>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
